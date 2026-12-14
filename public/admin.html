@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin CSO - GrabMart Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0B1120] text-slate-100 min-h-screen">
+
+  <!-- Layar Login PIN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-[#111C33] border border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h1 class="text-xl font-bold text-white mb-1">Panel Petugas CSO</h1>
+      <p class="text-sm text-slate-400 mb-5">Masukkan PIN untuk mengelola layar antrean.</p>
+      <input id="pin-input" type="password" inputmode="numeric" placeholder="Masukkan PIN"
+        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest text-white mb-3 focus:outline-none focus:border-sky-500" />
+      <p id="login-error" class="text-rose-400 text-xs mb-3 hidden"></p>
+      <button onclick="login()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl">
+        Masuk
+      </button>
+    </div>
+  </div>
+
+  <!-- Dashboard Utama CSO -->
+  <div id="admin-screen" class="hidden max-w-2xl mx-auto p-4 pb-16">
+    <div class="flex items-center justify-between py-3 mb-4 border-b border-slate-800">
+      <div>
+        <h1 class="text-lg font-bold text-white">Kontrol Layar GrabMart</h1>
+        <a href="/index.html" target="_blank" class="text-xs text-sky-400 underline">Buka Layar Display Tablet ↗</a>
+      </div>
+      <button onclick="logout()" class="text-xs bg-slate-800 px-3 py-2 rounded-lg text-slate-300">Keluar</button>
+    </div>
+
+    <!-- Form Tambah Order -->
+    <form onsubmit="addOrder(event)" class="bg-[#111C33] border border-slate-700 rounded-2xl p-5 mb-6 space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kode Pesanan GrabMart</label>
+        <div class="flex gap-2">
+          <input id="order-code" type="text" required placeholder="Contoh: GM-1002"
+            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-lg font-bold uppercase text-white focus:outline-none focus:border-sky-500" />
+          <button type="button" onclick="incrementCode()" class="bg-slate-800 hover:bg-slate-700 px-4 rounded-xl text-sm font-semibold text-sky-400 border border-slate-700">
+            +1 Nomor
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Estimasi Waktu Picking</label>
+        <div class="grid grid-cols-5 gap-2" id="est-buttons">
+          <button type="button" data-min="5" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">5 mnt</button>
+          <button type="button" data-min="10" class="est-btn bg-sky-600 border border-sky-400 py-2.5 rounded-xl text-sm font-bold text-white">10 mnt</button>
+          <button type="button" data-min="15" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">15 mnt</button>
+          <button type="button" data-min="20" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">20 mnt</button>
+          <button type="button" data-min="30" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">30 mnt</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Catatan Singkat (Opsional)</label>
+        <input id="order-note" type="text" maxlength="80" placeholder="Misal: Item banyak / tunggu produk fresh"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+      </div>
+
+      <button type="submit" id="submit-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 rounded-xl text-base shadow-lg">
+        + Tampilkan ke Layar Tablet
+      </button>
+    </form>
+
+    <!-- Daftar Order Aktif -->
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Antrean Aktif di Layar</h2>
+      <button onclick="loadOrders()" class="text-xs text-sky-400 hover:underline">Refresh</button>
+    </div>
+    <div id="admin-orders-list" class="space-y-3"></div>
+  </div>
+
+  <script>
+    let selectedMinutes = 10;
+    let lastOrderCode = 'GM-1001';
+
+    // Pilih tombol estimasi menit
+    document.querySelectorAll('.est-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedMinutes = parseInt(btn.dataset.min, 10);
+        document.querySelectorAll('.est-btn').forEach(b => {
+          b.className = 'est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold';
+        });
+        btn.className = 'est-btn bg-sky-600 border border-sky-400 py-2.5 rounded-xl text-sm font-bold text-white';
+      });
+    });
+
+    function incrementCode() {
+      const input = document.getElementById('order-code');
+      const base = input.value.trim() || lastOrderCode;
+      const match = base.match(/^(.*?)(\d+)$/);
+      if (match) {
+        const prefix = match[1];
+        const num = parseInt(match[2], 10) + 1;
+        input.value = prefix + String(num).padStart(match[2].length, '0');
+      } else {
+        input.value = 'GM-1001';
+      }
+    }
+
+    async function login() {
+      const pin = document.getElementById('pin-input').value.trim();
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'x-admin-pin': pin, 'x-auth-check': 'true' }
+      });
+
+      if (res.ok) {
+        sessionStorage.setItem('cso_pin', pin);
+        showAdmin();
+      } else {
+        errEl.textContent = 'PIN salah, silakan coba lagi.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function logout() {
+      sessionStorage.removeItem('cso_pin');
+      location.reload();
+    }
+
+    function showAdmin() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('admin-screen').classList.remove('hidden');
+      loadOrders();
+    }
+
+    async function addOrder(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      const codeInput = document.getElementById('order-code');
+      const noteInput = document.getElementById('order-note');
+
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': sessionStorage.getItem('cso_pin')
+          },
+          body: JSON.stringify({
+            order_code: codeInput.value,
+            est_minutes: selectedMinutes,
+            note: noteInput.value
+          })
+        });
+
+        if (res.ok) {
+          lastOrderCode = codeInput.value.trim().toUpperCase();
+          codeInput.value = '';
+          noteInput.value = '';
+          await loadOrders();
+        } else {
+          alert('Gagal menyimpan pesanan. Cek koneksi atau PIN.');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Tampilkan ke Layar Tablet';
+      }
+    }
+
+    async function updateOrder(id, action, extra_minutes = 0) {
+      await fetch('/api/orders', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': sessionStorage.getItem('cso_pin')
+        },
+        body: JSON.stringify({ id, action, extra_minutes })
+      });
+      await loadOrders();
+    }
+
+    async function loadOrders() {
+      const res = await fetch('/api/orders');
+      const data = await res.json();
+      const list = document.getElementById('admin-orders-list');
+
+      if (!data.orders || !data.orders.length) {
+        list.innerHTML = '<div class="text-center text-slate-500 py-8 text-sm">Tidak ada pesanan aktif.</div>';
+        return;
+      }
+
+      lastOrderCode = data.orders[data.orders.length - 1].order_code;
+
+      list.innerHTML = data.orders.map(order => {
+        const isReady = order.status === 'READY';
+        const targetTime = new Date(order.target_ready_at).toLocaleTimeString('id-ID', {
+          hour: '2-digit', minute: '2-digit'
+        });
+
+        return `
+          <div class="bg-[#111C33] border ${isReady ? 'border-emerald-500' : 'border-slate-700'} rounded-2xl p-4">
+            <div class="flex justify-between items-start mb-3">
+              <div>
+                <span class="text-2xl font-black text-white">${order.order_code}</span>
+                <span class="ml-2 text-xs px-2.5 py-0.5 rounded-full font-bold ${isReady ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">
+                  ${isReady ? 'SIAP DIAMBIL' : 'PICKING'}
+                </span>
+                <p class="text-xs text-slate-400 mt-1">Target siap: pukul ${targetTime} ${order.note ? '• ' + order.note : ''}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="updateOrder(${order.id}, 'ADD_TIME', 5)"
+                class="bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold py-2.5 rounded-xl text-xs border border-slate-700">
+                +5 Menit
+              </button>
+              <button onclick="updateOrder(${order.id}, 'READY')"
+                class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs">
+                Siap Diambil
+              </button>
+              <button onclick="updateOrder(${order.id}, 'DONE')"
+                class="bg-rose-600/90 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs">
+                Selesai (Hapus)
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (sessionStorage.getItem('cso_pin')) {
+      showAdmin();
+    }
+  </script>
+</body>
+</html>

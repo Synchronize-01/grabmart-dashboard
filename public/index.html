@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Info Pesanan GrabMart - CSO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0B1120] text-slate-100 min-h-screen flex flex-col justify-between select-none">
+
+  <!-- Header -->
+  <header class="bg-[#0F172A] border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse"></div>
+      <div>
+        <h1 class="text-xl md:text-2xl font-extrabold tracking-wide text-white">STATUS PESANAN GRABMART</h1>
+        <p class="text-xs md:text-sm text-slate-400">Informasi Estimasi Penyiapan Barang (CSO)</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <div id="clock" class="text-xl md:text-2xl font-mono font-bold text-sky-400">--:--:--</div>
+      <button onclick="toggleFullscreen()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-700">
+        Layar Penuh
+      </button>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 p-6 max-w-6xl w-full mx-auto">
+    <div id="orders-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Kartu order dirender di sini -->
+    </div>
+
+    <!-- Tampilan saat kosong -->
+    <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-24">
+      <div class="text-5xl mb-4">🛍️</div>
+      <h2 class="text-2xl font-bold text-slate-300">Belum Ada Antrean Pesanan</h2>
+      <p class="text-slate-400 mt-1">Silakan konfirmasi kode pesanan Anda ke petugas CSO apabila sudah masuk.</p>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-[#0F172A] border-t border-slate-800 px-6 py-3 flex justify-between items-center text-xs text-slate-400">
+    <span id="sync-status">Sinkronisasi otomatis setiap 15 detik</span>
+    <a href="/admin.html" class="text-slate-500 hover:text-slate-300 underline">Panel CSO</a>
+  </footer>
+
+  <script>
+    let currentOrders = [];
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('id-ID', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    function formatRemaining(targetIso) {
+      const diffMs = new Date(targetIso).getTime() - Date.now();
+      if (diffMs <= 0) return 'Segera Selesai';
+      const totalSec = Math.ceil(diffMs / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      if (mins === 0) return `${secs} detik lagi`;
+      return `± ${mins} mnt ${secs.toString().padStart(2, '0')} dtk`;
+    }
+
+    function renderOrders() {
+      const grid = document.getElementById('orders-grid');
+      const empty = document.getElementById('empty-state');
+
+      if (!currentOrders.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      grid.innerHTML = currentOrders.map(order => {
+        const isReady = order.status === 'READY';
+        const cardStyle = isReady
+          ? 'bg-emerald-950/70 border-emerald-500 shadow-lg shadow-emerald-950/50'
+          : 'bg-[#111C33] border-amber-500/70';
+
+        const badge = isReady
+          ? '<span class="bg-emerald-500 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full animate-bounce">SIAP DIAMBIL</span>'
+          : '<span class="bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full">SEDANG DI-PICKING</span>';
+
+        const timeDisplay = isReady
+          ? '<div class="text-2xl font-extrabold text-emerald-400 mt-3">Silakan ke Meja CSO</div>'
+          : `<div class="mt-3">
+               <span class="text-xs text-slate-400 block">Estimasi Selesai:</span>
+               <span class="text-2xl font-mono font-bold text-amber-300">${formatRemaining(order.target_ready_at)}</span>
+             </div>`;
+
+        const noteHtml = order.note
+          ? `<p class="mt-3 text-sm text-slate-300 bg-slate-900/70 px-3 py-1.5 rounded-lg border border-slate-700/60">Catatan: ${order.note}</p>`
+          : '';
+
+        return `
+          <div class="rounded-2xl border-2 p-5 transition-all ${cardStyle}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-3xl md:text-4xl font-black tracking-tight text-white">${order.order_code}</span>
+              ${badge}
+            </div>
+            ${timeDisplay}
+            ${noteHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchOrders() {
+      const hour = new Date().getHours();
+      // Hemat kuota Neon saat toko tutup (22:00 - 06:59)
+      if (hour >= 22 || hour < 7) {
+        document.getElementById('sync-status').textContent = 'Mode hemat malam (aktif kembali pukul 07:00)';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/orders');
+        const data = await res.json();
+        if (data.orders) {
+          currentOrders = data.orders;
+          renderOrders();
+          document.getElementById('sync-status').textContent =
+            'Update terakhir: ' + new Date().toLocaleTimeString('id-ID');
+        }
+      } catch (e) {
+        document.getElementById('sync-status').textContent = 'Menunggu koneksi...';
+      }
+    }
+
+    setInterval(updateClock, 1000);
+    setInterval(renderOrders, 1000); // Update countdown tiap detik secara lokal
+    setInterval(fetchOrders, 15000); // Ambil data database tiap 15 detik
+
+    updateClock();
+    fetchOrders();
+  </script>
+</body>
+</html>
