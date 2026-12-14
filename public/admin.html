@@ -10,7 +10,7 @@
 
   <!-- Layar Login PIN -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
-    <form onsubmit="handleLogin(event)" class="bg-[#0F172A] border border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+    <form onsubmit="event.preventDefault(); handleLogin();" class="bg-[#0F172A] border border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
       <h1 class="text-xl font-bold text-white">Panel Petugas CSO</h1>
       <p class="text-xs text-slate-400 mt-1">Masukkan PIN untuk mengelola layar antrean.</p>
 
@@ -22,7 +22,7 @@
         required
         class="mt-4 w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg tracking-widest text-white focus:outline-none focus:border-sky-500"
       />
-      <p id="login-error" class="hidden text-xs text-rose-400 mt-2">PIN salah, silakan coba lagi.</p>
+      <p id="login-error" class="hidden text-xs text-rose-400 mt-2">PIN salah atau server belum siap, coba lagi.</p>
 
       <button
         type="submit"
@@ -36,19 +36,18 @@
 
   <!-- Layar Utama Admin -->
   <div id="admin-screen" class="hidden max-w-2xl mx-auto p-4 pb-16">
-    <!-- Top Bar -->
     <div class="flex items-center justify-between py-3 border-b border-slate-800">
       <div>
         <h1 class="text-lg font-extrabold text-white">Kontrol Layar GrabMart</h1>
         <a href="/" target="_blank" class="text-xs text-sky-400 hover:underline">Buka Layar Display Tablet ↗</a>
       </div>
-      <button onclick="logout()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-slate-300">
+      <button type="button" onclick="logout()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-slate-300">
         Keluar
       </button>
     </div>
 
     <!-- Form Tambah Order -->
-    <form onsubmit="addOrder(event)" class="mt-5 bg-[#0F172A] border border-slate-800 rounded-2xl p-5 space-y-4">
+    <form onsubmit="event.preventDefault(); addOrder();" class="mt-5 bg-[#0F172A] border border-slate-800 rounded-2xl p-5 space-y-4">
       <div>
         <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kode Pesanan GrabMart</label>
         <div class="flex gap-2">
@@ -62,7 +61,6 @@
           <button
             type="button"
             onclick="incrementOrderCode()"
-            title="Naikkan nomor terakhir otomatis"
             class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 rounded-xl text-xs font-semibold text-sky-300"
           >
             +1 Nomor
@@ -72,7 +70,7 @@
 
       <div>
         <label class="block text-xs font-semibold text-slate-300 mb-1.5">Estimasi Waktu Picking</label>
-        <div class="grid grid-cols-5 gap-2" id="preset-buttons">
+        <div class="grid grid-cols-5 gap-2">
           <button type="button" onclick="selectPreset(5, this)" class="preset-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold hover:border-sky-500">5 mnt</button>
           <button type="button" onclick="selectPreset(10, this)" class="preset-btn bg-sky-600 border border-sky-400 py-2.5 rounded-xl text-sm font-bold text-white">10 mnt</button>
           <button type="button" onclick="selectPreset(15, this)" class="preset-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold hover:border-sky-500">15 mnt</button>
@@ -80,7 +78,6 @@
           <button type="button" onclick="selectPreset(30, this)" class="preset-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold hover:border-sky-500">30 mnt</button>
         </div>
 
-        <!-- Waktu Kustom -->
         <div class="mt-2.5 flex items-center gap-2">
           <input
             id="custom-minutes"
@@ -114,10 +111,11 @@
       </button>
     </form>
 
-    <!-- Tab Navigasi Antrean vs Riwayat -->
+    <!-- Tab Navigasi -->
     <div class="mt-7 flex items-center justify-between border-b border-slate-800 pb-2">
       <div class="flex gap-2">
         <button
+          type="button"
           id="tab-active-btn"
           onclick="switchTab('active')"
           class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white"
@@ -125,6 +123,7 @@
           Antrean Aktif (<span id="active-count">0</span>)
         </button>
         <button
+          type="button"
           id="tab-history-btn"
           onclick="switchTab('history')"
           class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700"
@@ -132,13 +131,10 @@
           Riwayat Selesai
         </button>
       </div>
-      <button onclick="refreshCurrentTab()" class="text-xs text-sky-400 hover:underline">Refresh</button>
+      <button type="button" onclick="refreshCurrentTab()" class="text-xs text-sky-400 hover:underline">Refresh</button>
     </div>
 
-    <!-- Daftar Antrean Aktif -->
     <div id="active-section" class="mt-4 space-y-3"></div>
-
-    <!-- Daftar Riwayat Selesai -->
     <div id="history-section" class="hidden mt-4 space-y-2.5"></div>
   </div>
 
@@ -163,11 +159,7 @@
       document.querySelectorAll('.preset-btn').forEach(btn => {
         btn.className = 'preset-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold hover:border-sky-500';
       });
-      if (parsed && parsed > 0) {
-        selectedMinutes = parsed;
-      } else {
-        selectedMinutes = 0;
-      }
+      selectedMinutes = (parsed && parsed > 0) ? parsed : 0;
     }
 
     function incrementOrderCode() {
@@ -175,20 +167,18 @@
       const source = input.value.trim() || lastOrderCode || 'GM-1000';
       const match = source.match(/^(.*?)(\d+)$/);
       if (match) {
-        const prefix = match[1];
-        const numStr = match[2];
-        const nextNum = String(parseInt(numStr, 10) + 1).padStart(numStr.length, '0');
-        input.value = `${prefix}${nextNum}`;
+        const nextNum = String(parseInt(match[2], 10) + 1).padStart(match[2].length, '0');
+        input.value = match[1] + nextNum;
       } else {
         input.value = source;
       }
     }
 
-    async function handleLogin(event) {
-      event.preventDefault();
+    async function handleLogin() {
       const inputPin = document.getElementById('pin-input').value.trim();
       const loginBtn = document.getElementById('login-btn');
       const errEl = document.getElementById('login-error');
+      if (!inputPin) return;
 
       loginBtn.disabled = true;
       loginBtn.textContent = 'Memeriksa...';
@@ -263,8 +253,7 @@
       else loadHistoryOrders();
     }
 
-    async function addOrder(event) {
-      event.preventDefault();
+    async function addOrder() {
       const codeInput = document.getElementById('order-code');
       const noteInput = document.getElementById('order-note');
       const submitBtn = document.getElementById('submit-btn');
@@ -339,35 +328,24 @@
 
         return `
           <div class="bg-[#0F172A] border ${isReady ? 'border-emerald-500/70' : 'border-slate-800'} rounded-2xl p-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <span class="text-xl font-black text-white">${o.order_code}</span>
-                <span class="ml-2 text-xs font-bold px-2.5 py-0.5 rounded-full ${isReady ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">
-                  ${isReady ? 'SIAP DIAMBIL' : 'PICKING'}
-                </span>
-                <p class="text-xs text-slate-400 mt-1">
-                  Target siap: pukul ${targetTime} (${o.est_minutes} mnt) ${o.note ? '• ' + o.note : ''}
-                </p>
-              </div>
+            <div>
+              <span class="text-xl font-black text-white">${o.order_code}</span>
+              <span class="ml-2 text-xs font-bold px-2.5 py-0.5 rounded-full ${isReady ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">
+                ${isReady ? 'SIAP DIAMBIL' : 'PICKING'}
+              </span>
+              <p class="text-xs text-slate-400 mt-1">
+                Target siap: pukul ${targetTime} (${o.est_minutes} mnt) ${o.note ? '• ' + o.note : ''}
+              </p>
             </div>
 
             <div class="grid grid-cols-3 gap-2 mt-3">
-              <button
-                onclick="updateOrder(${o.id}, 'ADD_TIME', 5)"
-                class="bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs py-2.5 rounded-xl border border-slate-700"
-              >
+              <button type="button" onclick="updateOrder(${o.id}, 'ADD_TIME', 5)" class="bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs py-2.5 rounded-xl border border-slate-700">
                 +5 Menit
               </button>
-              <button
-                onclick="updateOrder(${o.id}, 'READY')"
-                class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded-xl"
-              >
+              <button type="button" onclick="updateOrder(${o.id}, 'READY')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded-xl">
                 Siap Diambil
               </button>
-              <button
-                onclick="updateOrder(${o.id}, 'DONE')"
-                class="bg-rose-600/90 hover:bg-rose-500 text-white font-bold text-xs py-2.5 rounded-xl"
-              >
+              <button type="button" onclick="updateOrder(${o.id}, 'DONE')" class="bg-rose-600/90 hover:bg-rose-500 text-white font-bold text-xs py-2.5 rounded-xl">
                 Selesai (History)
               </button>
             </div>
@@ -419,4 +397,23 @@
 
     function connectRealtimeAdmin() {
       const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
-      socket = new Web
+      socket = new WebSocket(`${protocol}${location.host}/ws`);
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'SYNC_ORDERS' && Array.isArray(payload.orders)) {
+            renderActiveList(payload.orders);
+          }
+        } catch {}
+      };
+      socket.onclose = () => {
+        if (adminPin) setTimeout(connectRealtimeAdmin, 2500);
+      };
+    }
+
+    if (adminPin) {
+      showAdminPanel();
+    }
+  </script>
+</body>
+</html>
