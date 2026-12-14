@@ -1,3 +1,4 @@
+import { DurableObject } from 'cloudflare:workers';
 import { neon } from '@neondatabase/serverless';
 
 const jsonResponse = (data, status = 200) =>
@@ -6,9 +7,72 @@ const jsonResponse = (data, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+// Hub WebSocket untuk menyiarkan update ke layar tablet secara instan
+export class BoardHub extends DurableObject {
+  async fetch(request) {
+    const url = new URL(request.url);
+
+    if (request.headers.get('Upgrade') === 'websocket') {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    if (url.pathname === '/broadcast' && request.method === 'POST') {
+      const payload = await request.text();
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(payload);
+        } catch {
+          // Abaikan koneksi tablet yang sudah tertutup
+        }
+      }
+      return new Response('OK');
+    }
+
+    return new Response('Not Found', { status: 404 });
+  }
+
+  webSocketMessage() {}
+  webSocketClose(ws, code, reason) {
+    try {
+      ws.close(code, reason);
+    } catch {}
+  }
+}
+
+async function getActiveOrders(sql) {
+  return await sql`
+    SELECT id, order_code, status, est_minutes, target_ready_at, note, created_at
+    FROM grabmart_orders
+    WHERE status IN ('PICKING', 'READY')
+    ORDER BY 
+      CASE WHEN status = 'READY' THEN 0 ELSE 1 END,
+      created_at ASC
+  `;
+}
+
+async function broadcastOrders(env, orders) {
+  if (!env.BOARD_HUB) return;
+  const id = env.BOARD_HUB.idFromName('main-board');
+  const stub = env.BOARD_HUB.get(id);
+  await stub.fetch('https://hub/broadcast', {
+    method: 'POST',
+    body: JSON.stringify({ type: 'SYNC_ORDERS', orders }),
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // Jalur koneksi WebSocket dari layar tablet
+    if (url.pathname === '/ws') {
+      const id = env.BOARD_HUB.idFromName('main-board');
+      const stub = env.BOARD_HUB.get(id);
+      return stub.fetch(request);
+    }
 
     if (url.pathname !== '/api/orders') {
       return new Response('Not Found', { status: 404 });
@@ -23,16 +87,9 @@ export default {
     const sql = neon(env.DATABASE_URL);
 
     try {
-      // 1. GET: Ambil daftar order aktif untuk layar tablet & admin
+      // 1. GET: Ambil daftar order saat halaman pertama kali dibuka
       if (method === 'GET') {
-        const orders = await sql`
-          SELECT id, order_code, status, est_minutes, target_ready_at, note, created_at
-          FROM grabmart_orders
-          WHERE status IN ('PICKING', 'READY')
-          ORDER BY 
-            CASE WHEN status = 'READY' THEN 0 ELSE 1 END,
-            created_at ASC
-        `;
+        const orders = await getActiveOrders(sql);
         return jsonResponse({ orders });
       }
 
@@ -48,7 +105,7 @@ export default {
         return jsonResponse({ ok: true });
       }
 
-      // 2. POST: Tambah pesanan baru dari panel CSO
+      // 2. POST: Tambah pesanan baru + langsung broadcast ke tablet
       if (method === 'POST') {
         const body = await request.json();
         const orderCode = (body.order_code || '').trim().toUpperCase();
@@ -70,10 +127,14 @@ export default {
           )
           RETURNING *
         `;
+
+        const orders = await getActiveOrders(sql);
+        await broadcastOrders(env, orders);
+
         return jsonResponse({ order: inserted[0] }, 201);
       }
 
-      // 3. PUT: Update status (READY, ADD_TIME, atau DONE)
+      // 3. PUT: Update status + langsung broadcast ke tablet
       if (method === 'PUT') {
         const body = await request.json();
         const { id, action, extra_minutes } = body;
@@ -104,6 +165,9 @@ export default {
             WHERE id = ${id}
           `;
         }
+
+        const orders = await getActiveOrders(sql);
+        await broadcastOrders(env, orders);
 
         return jsonResponse({ ok: true });
       }
