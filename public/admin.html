@@ -3,237 +3,177 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin CSO - GrabMart Board</title>
+  <title>Info Pesanan GrabMart - CSO</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-[#0B1120] text-slate-100 min-h-screen">
+<body class="bg-[#0B1120] text-slate-100 min-h-screen flex flex-col justify-between select-none">
 
-  <!-- Layar Login PIN -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
-    <div class="bg-[#111C33] border border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-xl">
-      <h1 class="text-xl font-bold text-white mb-1">Panel Petugas CSO</h1>
-      <p class="text-sm text-slate-400 mb-5">Masukkan PIN untuk mengelola layar antrean.</p>
-      <input id="pin-input" type="password" inputmode="numeric" placeholder="Masukkan PIN"
-        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest text-white mb-3 focus:outline-none focus:border-sky-500" />
-      <p id="login-error" class="text-rose-400 text-xs mb-3 hidden"></p>
-      <button onclick="login()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl">
-        Masuk
+  <!-- Header -->
+  <header class="bg-[#0F172A] border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div id="live-dot" class="w-3.5 h-3.5 rounded-full bg-amber-400 animate-pulse"></div>
+      <div>
+        <h1 class="text-xl md:text-2xl font-extrabold tracking-wide text-white">STATUS PESANAN GRABMART</h1>
+        <p class="text-xs md:text-sm text-slate-400">Informasi Estimasi Penyiapan Barang (CSO)</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <div id="clock" class="text-xl md:text-2xl font-mono font-bold text-sky-400">--:--:--</div>
+      <button onclick="toggleFullscreen()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-700">
+        Layar Penuh
       </button>
     </div>
-  </div>
+  </header>
 
-  <!-- Dashboard Utama CSO -->
-  <div id="admin-screen" class="hidden max-w-2xl mx-auto p-4 pb-16">
-    <div class="flex items-center justify-between py-3 mb-4 border-b border-slate-800">
-      <div>
-        <h1 class="text-lg font-bold text-white">Kontrol Layar GrabMart</h1>
-        <a href="/index.html" target="_blank" class="text-xs text-sky-400 underline">Buka Layar Display Tablet ↗</a>
-      </div>
-      <button onclick="logout()" class="text-xs bg-slate-800 px-3 py-2 rounded-lg text-slate-300">Keluar</button>
+  <!-- Konten Utama -->
+  <main class="flex-1 p-6 max-w-6xl w-full mx-auto">
+    <div id="orders-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Kartu order dirender di sini -->
     </div>
 
-    <!-- Form Tambah Order -->
-    <form onsubmit="addOrder(event)" class="bg-[#111C33] border border-slate-700 rounded-2xl p-5 mb-6 space-y-4">
-      <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kode Pesanan GrabMart</label>
-        <div class="flex gap-2">
-          <input id="order-code" type="text" required placeholder="Contoh: GM-1002"
-            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-lg font-bold uppercase text-white focus:outline-none focus:border-sky-500" />
-          <button type="button" onclick="incrementCode()" class="bg-slate-800 hover:bg-slate-700 px-4 rounded-xl text-sm font-semibold text-sky-400 border border-slate-700">
-            +1 Nomor
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Estimasi Waktu Picking</label>
-        <div class="grid grid-cols-5 gap-2" id="est-buttons">
-          <button type="button" data-min="5" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">5 mnt</button>
-          <button type="button" data-min="10" class="est-btn bg-sky-600 border border-sky-400 py-2.5 rounded-xl text-sm font-bold text-white">10 mnt</button>
-          <button type="button" data-min="15" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">15 mnt</button>
-          <button type="button" data-min="20" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">20 mnt</button>
-          <button type="button" data-min="30" class="est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold">30 mnt</button>
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Catatan Singkat (Opsional)</label>
-        <input id="order-note" type="text" maxlength="80" placeholder="Misal: Item banyak / tunggu produk fresh"
-          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
-      </div>
-
-      <button type="submit" id="submit-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 rounded-xl text-base shadow-lg">
-        + Tampilkan ke Layar Tablet
-      </button>
-    </form>
-
-    <!-- Daftar Order Aktif -->
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Antrean Aktif di Layar</h2>
-      <button onclick="loadOrders()" class="text-xs text-sky-400 hover:underline">Refresh</button>
+    <!-- Tampilan saat kosong -->
+    <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-24">
+      <div class="text-5xl mb-4">🛍️</div>
+      <h2 class="text-2xl font-bold text-slate-300">Belum Ada Antrean Pesanan</h2>
+      <p class="text-slate-400 mt-1">Silakan konfirmasi kode pesanan Anda ke petugas CSO apabila sudah masuk.</p>
     </div>
-    <div id="admin-orders-list" class="space-y-3"></div>
-  </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-[#0F172A] border-t border-slate-800 px-6 py-3 flex justify-between items-center text-xs text-slate-400">
+    <span id="sync-status">Menghubungkan jalur realtime...</span>
+    <a href="/admin.html" class="text-slate-500 hover:text-slate-300 underline">Panel CSO</a>
+  </footer>
 
   <script>
-    let selectedMinutes = 10;
-    let lastOrderCode = 'GM-1001';
+    let currentOrders = [];
+    let socket = null;
 
-    // Pilih tombol estimasi menit
-    document.querySelectorAll('.est-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedMinutes = parseInt(btn.dataset.min, 10);
-        document.querySelectorAll('.est-btn').forEach(b => {
-          b.className = 'est-btn bg-slate-900 border border-slate-700 py-2.5 rounded-xl text-sm font-bold';
-        });
-        btn.className = 'est-btn bg-sky-600 border border-sky-400 py-2.5 rounded-xl text-sm font-bold text-white';
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('id-ID', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
       });
-    });
+    }
 
-    function incrementCode() {
-      const input = document.getElementById('order-code');
-      const base = input.value.trim() || lastOrderCode;
-      const match = base.match(/^(.*?)(\d+)$/);
-      if (match) {
-        const prefix = match[1];
-        const num = parseInt(match[2], 10) + 1;
-        input.value = prefix + String(num).padStart(match[2].length, '0');
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
       } else {
-        input.value = 'GM-1001';
+        document.exitFullscreen();
       }
     }
 
-    async function login() {
-      const pin = document.getElementById('pin-input').value.trim();
-      const errEl = document.getElementById('login-error');
-      errEl.classList.add('hidden');
-
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'x-admin-pin': pin, 'x-auth-check': 'true' }
-      });
-
-      if (res.ok) {
-        sessionStorage.setItem('cso_pin', pin);
-        showAdmin();
-      } else {
-        errEl.textContent = 'PIN salah, silakan coba lagi.';
-        errEl.classList.remove('hidden');
-      }
+    function formatRemaining(targetIso) {
+      const diffMs = new Date(targetIso).getTime() - Date.now();
+      if (diffMs <= 0) return 'Segera Selesai';
+      const totalSec = Math.ceil(diffMs / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      if (mins === 0) return `${secs} detik lagi`;
+      return `± ${mins} mnt ${secs.toString().padStart(2, '0')} dtk`;
     }
 
-    function logout() {
-      sessionStorage.removeItem('cso_pin');
-      location.reload();
-    }
+    function renderOrders() {
+      const grid = document.getElementById('orders-grid');
+      const empty = document.getElementById('empty-state');
 
-    function showAdmin() {
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('admin-screen').classList.remove('hidden');
-      loadOrders();
-    }
-
-    async function addOrder(e) {
-      e.preventDefault();
-      const btn = document.getElementById('submit-btn');
-      const codeInput = document.getElementById('order-code');
-      const noteInput = document.getElementById('order-note');
-
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
-
-      try {
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-pin': sessionStorage.getItem('cso_pin')
-          },
-          body: JSON.stringify({
-            order_code: codeInput.value,
-            est_minutes: selectedMinutes,
-            note: noteInput.value
-          })
-        });
-
-        if (res.ok) {
-          lastOrderCode = codeInput.value.trim().toUpperCase();
-          codeInput.value = '';
-          noteInput.value = '';
-          await loadOrders();
-        } else {
-          alert('Gagal menyimpan pesanan. Cek koneksi atau PIN.');
-        }
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '+ Tampilkan ke Layar Tablet';
-      }
-    }
-
-    async function updateOrder(id, action, extra_minutes = 0) {
-      await fetch('/api/orders', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-pin': sessionStorage.getItem('cso_pin')
-        },
-        body: JSON.stringify({ id, action, extra_minutes })
-      });
-      await loadOrders();
-    }
-
-    async function loadOrders() {
-      const res = await fetch('/api/orders');
-      const data = await res.json();
-      const list = document.getElementById('admin-orders-list');
-
-      if (!data.orders || !data.orders.length) {
-        list.innerHTML = '<div class="text-center text-slate-500 py-8 text-sm">Tidak ada pesanan aktif.</div>';
+      if (!currentOrders.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
         return;
       }
 
-      lastOrderCode = data.orders[data.orders.length - 1].order_code;
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
 
-      list.innerHTML = data.orders.map(order => {
+      grid.innerHTML = currentOrders.map(order => {
         const isReady = order.status === 'READY';
-        const targetTime = new Date(order.target_ready_at).toLocaleTimeString('id-ID', {
-          hour: '2-digit', minute: '2-digit'
-        });
+        const cardStyle = isReady
+          ? 'bg-emerald-950/70 border-emerald-500 shadow-lg shadow-emerald-950/50'
+          : 'bg-[#111C33] border-amber-500/70';
+
+        const badge = isReady
+          ? '<span class="bg-emerald-500 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full animate-bounce">SIAP DIAMBIL</span>'
+          : '<span class="bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full">SEDANG DI-PICKING</span>';
+
+        const timeDisplay = isReady
+          ? '<div class="text-2xl font-extrabold text-emerald-400 mt-3">Silakan ke Meja CSO</div>'
+          : `<div class="mt-3">
+               <span class="text-xs text-slate-400 block">Estimasi Selesai:</span>
+               <span class="text-2xl font-mono font-bold text-amber-300">${formatRemaining(order.target_ready_at)}</span>
+             </div>`;
+
+        const noteHtml = order.note
+          ? `<p class="mt-3 text-sm text-slate-300 bg-slate-900/70 px-3 py-1.5 rounded-lg border border-slate-700/60">Catatan: ${order.note}</p>`
+          : '';
 
         return `
-          <div class="bg-[#111C33] border ${isReady ? 'border-emerald-500' : 'border-slate-700'} rounded-2xl p-4">
-            <div class="flex justify-between items-start mb-3">
-              <div>
-                <span class="text-2xl font-black text-white">${order.order_code}</span>
-                <span class="ml-2 text-xs px-2.5 py-0.5 rounded-full font-bold ${isReady ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">
-                  ${isReady ? 'SIAP DIAMBIL' : 'PICKING'}
-                </span>
-                <p class="text-xs text-slate-400 mt-1">Target siap: pukul ${targetTime} ${order.note ? '• ' + order.note : ''}</p>
-              </div>
+          <div class="rounded-2xl border-2 p-5 transition-all ${cardStyle}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-3xl md:text-4xl font-black tracking-tight text-white">${order.order_code}</span>
+              ${badge}
             </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <button onclick="updateOrder(${order.id}, 'ADD_TIME', 5)"
-                class="bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold py-2.5 rounded-xl text-xs border border-slate-700">
-                +5 Menit
-              </button>
-              <button onclick="updateOrder(${order.id}, 'READY')"
-                class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs">
-                Siap Diambil
-              </button>
-              <button onclick="updateOrder(${order.id}, 'DONE')"
-                class="bg-rose-600/90 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs">
-                Selesai (Hapus)
-              </button>
-            </div>
+            ${timeDisplay}
+            ${noteHtml}
           </div>
         `;
       }).join('');
     }
 
-    if (sessionStorage.getItem('cso_pin')) {
-      showAdmin();
+    async function fetchInitialOrders() {
+      try {
+        const res = await fetch('/api/orders');
+        const data = await res.json();
+        if (data.orders) {
+          currentOrders = data.orders;
+          renderOrders();
+        }
+      } catch {}
     }
+
+    function connectRealtime() {
+      const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const dot = document.getElementById('live-dot');
+      const statusText = document.getElementById('sync-status');
+
+      socket = new WebSocket(`${protocol}${location.host}/ws`);
+
+      socket.onopen = () => {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = 'Realtime aktif (instan)';
+        fetchInitialOrders();
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'SYNC_ORDERS' && Array.isArray(payload.orders)) {
+            currentOrders = payload.orders;
+            renderOrders();
+            statusText.textContent =
+              'Update instan: ' + new Date().toLocaleTimeString('id-ID');
+          }
+        } catch {}
+      };
+
+      socket.onclose = () => {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-rose-500 animate-pulse';
+        statusText.textContent = 'Koneksi terputus, menyambung ulang...';
+        setTimeout(connectRealtime, 2000);
+      };
+
+      socket.onerror = () => {
+        socket.close();
+      };
+    }
+
+    setInterval(updateClock, 1000);
+    setInterval(renderOrders, 1000);
+
+    updateClock();
+    connectRealtime();
   </script>
 </body>
 </html>
