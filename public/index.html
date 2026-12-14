@@ -11,7 +11,7 @@
   <!-- Header -->
   <header class="bg-[#0F172A] border-b border-slate-800 px-6 py-4 flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <div class="w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse"></div>
+      <div id="live-dot" class="w-3.5 h-3.5 rounded-full bg-amber-400 animate-pulse"></div>
       <div>
         <h1 class="text-xl md:text-2xl font-extrabold tracking-wide text-white">STATUS PESANAN GRABMART</h1>
         <p class="text-xs md:text-sm text-slate-400">Informasi Estimasi Penyiapan Barang (CSO)</p>
@@ -41,12 +41,13 @@
 
   <!-- Footer -->
   <footer class="bg-[#0F172A] border-t border-slate-800 px-6 py-3 flex justify-between items-center text-xs text-slate-400">
-    <span id="sync-status">Sinkronisasi otomatis setiap 15 detik</span>
+    <span id="sync-status">Menghubungkan jalur realtime...</span>
     <a href="/admin.html" class="text-slate-500 hover:text-slate-300 underline">Panel CSO</a>
   </footer>
 
   <script>
     let currentOrders = [];
+    let socket = null;
 
     function updateClock() {
       const now = new Date();
@@ -121,34 +122,58 @@
       }).join('');
     }
 
-    async function fetchOrders() {
-      const hour = new Date().getHours();
-      // Hemat kuota Neon saat toko tutup (22:00 - 06:59)
-      if (hour >= 22 || hour < 7) {
-        document.getElementById('sync-status').textContent = 'Mode hemat malam (aktif kembali pukul 07:00)';
-        return;
-      }
-
+    async function fetchInitialOrders() {
       try {
         const res = await fetch('/api/orders');
         const data = await res.json();
         if (data.orders) {
           currentOrders = data.orders;
           renderOrders();
-          document.getElementById('sync-status').textContent =
-            'Update terakhir: ' + new Date().toLocaleTimeString('id-ID');
         }
-      } catch (e) {
-        document.getElementById('sync-status').textContent = 'Menunggu koneksi...';
-      }
+      } catch {}
+    }
+
+    function connectRealtime() {
+      const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const dot = document.getElementById('live-dot');
+      const statusText = document.getElementById('sync-status');
+
+      socket = new WebSocket(`${protocol}${location.host}/ws`);
+
+      socket.onopen = () => {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = 'Realtime aktif (instan)';
+        fetchInitialOrders();
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'SYNC_ORDERS' && Array.isArray(payload.orders)) {
+            currentOrders = payload.orders;
+            renderOrders();
+            statusText.textContent =
+              'Update instan: ' + new Date().toLocaleTimeString('id-ID');
+          }
+        } catch {}
+      };
+
+      socket.onclose = () => {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-rose-500 animate-pulse';
+        statusText.textContent = 'Koneksi terputus, menyambung ulang...';
+        setTimeout(connectRealtime, 2000);
+      };
+
+      socket.onerror = () => {
+        socket.close();
+      };
     }
 
     setInterval(updateClock, 1000);
-    setInterval(renderOrders, 1000); // Update countdown tiap detik secara lokal
-    setInterval(fetchOrders, 15000); // Ambil data database tiap 15 detik
+    setInterval(renderOrders, 1000);
 
     updateClock();
-    fetchOrders();
+    connectRealtime();
   </script>
 </body>
 </html>
