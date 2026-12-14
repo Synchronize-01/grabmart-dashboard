@@ -7,7 +7,6 @@ const jsonResponse = (data, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-// Hub WebSocket untuk menyiarkan update ke layar tablet secara instan
 export class BoardHub extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
@@ -24,9 +23,7 @@ export class BoardHub extends DurableObject {
       for (const ws of this.ctx.getWebSockets()) {
         try {
           ws.send(payload);
-        } catch {
-          // Abaikan koneksi tablet yang sudah tertutup
-        }
+        } catch {}
       }
       return new Response('OK');
     }
@@ -67,7 +64,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Jalur koneksi WebSocket dari layar tablet
     if (url.pathname === '/ws') {
       const id = env.BOARD_HUB.idFromName('main-board');
       const stub = env.BOARD_HUB.get(id);
@@ -85,27 +81,40 @@ export default {
     }
 
     const sql = neon(env.DATABASE_URL);
+    const clientPin = request.headers.get('x-admin-pin');
+    const validPin = env.ADMIN_PIN || '1234';
 
     try {
-      // 1. GET: Ambil daftar order saat halaman pertama kali dibuka
+      // 1. GET: Ambil daftar order aktif (atau riwayat selesai khusus admin)
       if (method === 'GET') {
+        if (url.searchParams.get('history') === 'true') {
+          if (clientPin !== validPin) {
+            return jsonResponse({ error: 'PIN Admin salah' }, 401);
+          }
+          const history = await sql`
+            SELECT id, order_code, status, est_minutes, target_ready_at, note, created_at
+            FROM grabmart_orders
+            WHERE status = 'DONE'
+            ORDER BY id DESC
+            LIMIT 50
+          `;
+          return jsonResponse({ history });
+        }
+
         const orders = await getActiveOrders(sql);
         return jsonResponse({ orders });
       }
 
       // Validasi PIN Admin untuk POST & PUT
-      const clientPin = request.headers.get('x-admin-pin');
-      const validPin = env.ADMIN_PIN || '1234';
       if (clientPin !== validPin) {
         return jsonResponse({ error: 'PIN Admin salah' }, 401);
       }
 
-      // Cek login PIN saja
       if (request.headers.get('x-auth-check') === 'true') {
         return jsonResponse({ ok: true });
       }
 
-      // 2. POST: Tambah pesanan baru + langsung broadcast ke tablet
+      // 2. POST: Tambah pesanan baru + broadcast instan
       if (method === 'POST') {
         const body = await request.json();
         const orderCode = (body.order_code || '').trim().toUpperCase();
@@ -134,7 +143,7 @@ export default {
         return jsonResponse({ order: inserted[0] }, 201);
       }
 
-      // 3. PUT: Update status + langsung broadcast ke tablet
+      // 3. PUT: Update status (READY, ADD_TIME, atau DONE sebagai history)
       if (method === 'PUT') {
         const body = await request.json();
         const { id, action, extra_minutes } = body;
@@ -160,8 +169,10 @@ export default {
             WHERE id = ${id}
           `;
         } else if (action === 'DONE') {
+          // Disimpan sebagai history di database, tidak dihapus
           await sql`
-            DELETE FROM grabmart_orders
+            UPDATE grabmart_orders
+            SET status = 'DONE'
             WHERE id = ${id}
           `;
         }
